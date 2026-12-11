@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESP32 Security Monitor — Cyber HUD</title>
+<link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body data-fsm="UNKNOWN">
+<div id="effect"></div>
+<div class="bg-glass-overlay" aria-hidden="true"></div>
+
+<nav class="toolbar" aria-label="Панель мониторинга">
+  <div class="toolbar-bg" aria-hidden="true">
+    <canvas class="toolbar-stars" id="toolbarStars"></canvas>
+  </div>
+
+  <span class="tb-cap" aria-hidden="true">┌HUD┐</span>
+
+  <button class="tb-btn is-active" type="button" data-panel="overview" data-alert="alarm" data-tag="01 // ОБЗОР" aria-label="Обзор">
+    <span class="tb-alert-dot" aria-hidden="true"></span>
+    <pre class="ascii-icon">  ╱╲
+ ╱  ╲
+│ ┌┐ │
+└─┴┴─┘</pre>
+  </button>
+
+  <button class="tb-btn" type="button" data-panel="zones" data-alert="alarm" data-tag="02 // ЗОНЫ ОХРАНЫ" aria-label="Зоны охраны">
+    <span class="tb-alert-dot" aria-hidden="true"></span>
+    <pre class="ascii-icon">┌─┐┌─┐
+└─┘└─┘
+┌─┐┌─┐
+└─┘└─┘</pre>
+  </button>
+
+  <button class="tb-btn" type="button" data-panel="diag" data-alert="fault" data-tag="03 // ДИАГНОСТИКА" aria-label="Диагностика и связь">
+    <span class="tb-alert-dot" aria-hidden="true"></span>
+    <pre class="ascii-icon">((◈))
+ ╲│╱
+  │</pre>
+  </button>
+
+  <button class="tb-btn" type="button" data-panel="events" data-tag="04 // ЖУРНАЛ" aria-label="Журнал событий">
+    <pre class="ascii-icon">▓▓▓▓░
+░▓▓▓▓
+▓▓▓░░
+▓▓░░░</pre>
+  </button>
+
+  <div class="tb-divider" aria-hidden="true">· · ·</div>
+
+  <button class="tb-btn" type="button" data-action="multi" data-tag="05 // МУЛЬТИОКНО" aria-label="Мультиоконный режим" aria-pressed="false">
+    <pre class="ascii-icon">┌─┬─┐
+│ │ │
+└─┴─┘</pre>
+  </button>
+
+  <span class="tb-cap" aria-hidden="true">└ESP┘</span>
+</nav>
+
+<main class="workspace-frame" id="workspaceFrame" data-count="1" aria-label="Рабочая область мониторинга">
+  <div class="workspace-bar">
+    <span id="workspaceStatus">WORKSPACE // 1 ЭКРАН</span>
+    <span class="workspace-mode-pill" id="workspaceModePill">SINGLE VIEW</span>
+  </div>
+  <div class="workspace-grid" id="workspaceGrid">
+
+<section class="drawer is-open" id="panel-overview" aria-label="Обзор системы">
+  <header class="drawer-header">
+    <div class="drawer-title-group">
+      <span class="drawer-kicker">01 // SYSTEM OVERVIEW</span>
+      <h2 class="drawer-title">Обзор системы</h2>
+    </div>
+    <span class="device-pill" id="devicePill">◈ esp32-alarm-01</span>
+  </header>
+  <div class="drawer-body">
+    <div class="fsm-hero" id="fsmHero">
+      <div class="fsm-hero-top">
+        <span class="fsm-label">Режим охраны (FSM)</span>
+        <span class="fsm-dot" aria-hidden="true"></span>
+      </div>
+      <div class="fsm-code" id="fsm-state" data-testid="fsm-state" data-state="UNKNOWN">UNKNOWN</div>
+      <div class="fsm-desc" id="fsmDesc">Ожидание данных от контроллера…</div>
+    </div>
+
+    <div class="meta-grid">
+      <div class="meta-card">
+        <span class="meta-label">Связь с контроллером</span>
+        <span class="status-pill is-bad" id="linkPill"><i></i><span id="connection-status" data-testid="connection-status" data-online="false">OFFLINE</span></span>
+      </div>
+      <div class="meta-card">
+        <span class="meta-label">Устройство</span>
+        <span class="meta-value" id="deviceIdVal">—</span>
+      </div>
+      <div class="meta-card is-wide">
+        <span class="meta-label">Последний сигнал (heartbeat)</span>
+        <span class="meta-value" id="last-seen" data-testid="last-seen">—</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="drawer" id="panel-zones" aria-label="Зоны охраны">
+  <header class="drawer-header">
+    <div class="drawer-title-group">
+      <span class="drawer-kicker">02 // SECURITY ZONES</span>
+      <h2 class="drawer-title">Зоны охраны</h2>
+    </div>
+    <span class="device-pill" id="zonesSummary">4 / 4 OK</span>
+  </header>
+  <div class="drawer-body">
+    <div class="zones-grid">
+      <article class="zone-card" id="zone-1">
+        <div class="zone-top">
+          <span class="zone-num">ZONE_01</span>
+          <span class="zone-badge" id="zone-door" data-testid="zone-door" data-active="false">OK</span>
+        </div>
+        <div class="zone-name">Входная дверь</div>
+        <div class="zone-type">Entry/Exit</div>
+      </article>
+
+      <article class="zone-card" id="zone-2">
+        <div class="zone-top">
+          <span class="zone-num">ZONE_02</span>
+          <span class="zone-badge" id="zone-window" data-testid="zone-window" data-active="false">OK</span>
+        </div>
+        <div class="zone-name">Окно</div>
+        <div class="zone-type">Perimeter</div>
+      </article>
+
+      <article class="zone-card" id="zone-3">
+        <div class="zone-top">
+          <span class="zone-num">ZONE_03</span>
+          <span class="zone-badge" id="zone-pir" data-testid="zone-pir" data-active="false">OK</span>
+        </div>
+        <div class="zone-name">Движение PIR</div>
+        <div class="zone-type">Interior</div>
+      </article>
+
+      <article class="zone-card" id="zone-4">
+        <div class="zone-top">
+          <span class="zone-num">ZONE_04</span>
+          <span class="zone-badge" id="zone-panic" data-testid="zone-panic" data-active="false">OK</span>
+        </div>
+        <div class="zone-name">Тревожная кнопка</div>
+        <div class="zone-type">24h Panic</div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="drawer" id="panel-diag" aria-label="Диагностика и связь">
+  <header class="drawer-header">
+    <div class="drawer-title-group">
+      <span class="drawer-kicker">03 // FAULT TOLERANCE</span>
+      <h2 class="drawer-title">Диагностика и связь</h2>
+    </div>
+    <span class="device-pill">esp32-alarm-01</span>
+  </header>
+  <div class="drawer-body">
+    <div class="diag-list">
+      <div class="diag-card" id="diagNetCard">
+        <div class="diag-row">
+          <div>
+            <div class="diag-title">Сеть</div>
+            <div class="diag-key">fault_net</div>
+          </div>
+          <span class="status-pill is-ok" id="diagNetPill"><i></i><span id="fault-net" data-testid="fault-net" data-active="false">OK</span></span>
+        </div>
+      </div>
+
+      <div class="diag-card" id="diagTamperCard">
+        <div class="diag-row">
+          <div>
+            <div class="diag-title">Тампер / обрыв шлейфа</div>
+            <div class="diag-key">fault_tamper</div>
+          </div>
+          <span class="status-pill is-ok" id="diagTamperPill"><i></i><span id="fault-tamper" data-testid="fault-tamper" data-active="false">OK</span></span>
+        </div>
+      </div>
+
+      <div class="diag-card" id="diagBufferCard">
+        <div class="diag-row">
+          <div>
+            <div class="diag-title">Локальный буфер ESP32</div>
+            <div class="diag-key">offline_queue</div>
+          </div>
+          <span class="buffer-count"><span id="buffer-count" data-testid="buffer-count">0</span> / 100</span>
+        </div>
+        <div class="buffer-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bufferBar">
+          <div class="buffer-fill" id="bufferFill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="drawer" id="panel-events" aria-label="Журнал событий">
+  <header class="drawer-header">
+    <div class="drawer-title-group">
+      <span class="drawer-kicker">04 // AUDIT TRAIL</span>
+      <h2 class="drawer-title">Журнал событий</h2>
+    </div>
+    <span class="device-pill" id="eventsCountPill">0 ЗАПИСЕЙ</span>
+  </header>
+  <div class="drawer-body">
+    <div class="events-controls">
+      <div class="filter-group">
+        <label class="filter-label" for="event-type-filter">Тип события</label>
+        <select class="hud-select" id="event-type-filter" data-testid="event-type-filter">
+          <option value="ALL">ALL</option>
+          <option value="SYSTEM_BOOT">SYSTEM_BOOT</option>
+          <option value="ARM_STARTED">ARM_STARTED</option>
+          <option value="ARMED">ARMED</option>
+          <option value="ARM_BLOCKED">ARM_BLOCKED</option>
+          <option value="DISARMED">DISARMED</option>
+          <option value="ENTRY_DELAY_STARTED">ENTRY_DELAY_STARTED</option>
+          <option value="ALARM_TRIGGERED">ALARM_TRIGGERED</option>
+          <option value="PANIC_ALARM">PANIC_ALARM</option>
+          <option value="TAMPER_OPEN">TAMPER_OPEN</option>
+          <option value="TAMPER_RESTORED">TAMPER_RESTORED</option>
+          <option value="AUTH_FAILED">AUTH_FAILED</option>
+          <option value="AUTH_LOCKOUT">AUTH_LOCKOUT</option>
+          <option value="RFID_DENIED">RFID_DENIED</option>
+          <option value="NET_FAULT">NET_FAULT</option>
+          <option value="NET_RESTORED">NET_RESTORED</option>
+          <option value="CONNECTION_LOST">CONNECTION_LOST</option>
+        </select>
+      </div>
+      <a id="export-csv-btn" data-testid="export-csv-btn" href="/api/v1/events/export" download="alarm_events.csv" class="hud-btn">↓ Экспорт CSV</a>
+    </div>
+
+    <div class="table-scroll">
+      <table class="events-table">
+        <thead>
+          <tr>
+            <th>Время</th>
+            <th>Тип</th>
+            <th>Зона</th>
+            <th>Режим</th>
+            <th>Источник</th>
+            <th>Детали</th>
+            <th>Буфер</th>
+          </tr>
+        </thead>
+        <tbody id="events-tbody" data-testid="events-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+  </div>
+</main>
+
+<script src="/static/bg-image.js" defer></script>
+<script src="/static/bg.js" defer></script>
+<script src="/static/app.js" defer></script>
+</body>
+</html>
